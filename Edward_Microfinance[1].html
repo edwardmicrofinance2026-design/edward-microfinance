@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="sw">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Edward Microfinance</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Arial,sans-serif;background:#f3f6f9;color:#17202a}
+header{background:#123b63;color:#fff;padding:16px;display:flex;justify-content:space-between;align-items:center}
+h1{font-size:21px;margin:0}main{max-width:700px;margin:auto;padding:14px}.card{background:#fff;padding:16px;border-radius:12px;margin:12px 0;box-shadow:0 2px 8px #0002}
+input,button{width:100%;padding:13px;margin:6px 0;border-radius:8px;font-size:16px}
+input{border:1px solid #ccd3da;background:#fff}button{border:0;background:#123b63;color:#fff;font-weight:bold}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}.hidden{display:none!important}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px}.stat{background:#fff;padding:13px;border-radius:10px;text-align:center}.stat b{display:block;font-size:18px}.item{background:#fff;padding:14px;margin:8px 0;border-radius:10px;border-left:4px solid #123b63}
+small{color:#68737d}.hint{font-size:13px;color:#68737d}
+</style>
+</head>
+<body>
+<header><h1>Edward Microfinance</h1><button id="logoutBtn" class="hidden" style="width:auto">Toka</button></header>
+<main id="login"><div class="card"><h2>Ingia</h2><input id="pin" type="password" inputmode="numeric" placeholder="PIN"><button id="loginBtn">Ingia kwenye mfumo</button><p>PIN ya kuanzia: <b>1234</b></p></div></main>
+
+<main id="app" class="hidden">
+<nav><button data-page="dash">Dashboard</button><button data-page="clients">Wakopaji</button><button data-page="loan">Mkopo Mpya</button><button data-page="payments">Malipo</button></nav>
+
+<section id="dash" class="page"><h2>Dashboard</h2>
+<div class="stats"><div class="stat"><b id="nClients">0</b>Wakopaji</div><div class="stat"><b id="totalLoan">0</b>Mikopo</div><div class="stat"><b id="balance">0</b>Madeni</div></div>
+<div class="card"><b>Edward Microfinance</b><p>Simamia wakopaji, mikopo na marejesho yako sehemu moja.</p></div></section>
+
+<section id="clients" class="page hidden"><h2>Wakopaji</h2>
+<div class="card"><input id="cname" placeholder="Jina kamili"><input id="cphone" inputmode="tel" placeholder="Namba ya simu"><input id="cid" placeholder="Namba ya kitambulisho"><button id="addClientBtn">Sajili mkopaji</button></div>
+<div id="clientList"></div></section>
+
+<section id="loan" class="page hidden"><h2>Mkopo Mpya</h2>
+<div class="card">
+<label><b>Jina la mkopaji</b></label>
+<input id="loanName" placeholder="Andika jina la mkopaji hapa">
+<p class="hint">Andika jina mwenyewe. Mfumo utalitumia kwenye rekodi ya mkopo.</p>
+<input id="lamount" type="number" inputmode="decimal" placeholder="Kiasi cha mkopo (TZS)">
+<input id="lrate" type="number" inputmode="decimal" placeholder="Riba %">
+<input id="lmonths" type="number" inputmode="numeric" placeholder="Miezi">
+<button id="addLoanBtn">Hifadhi mkopo</button>
+</div></section>
+
+<section id="payments" class="page hidden"><h2>Malipo</h2>
+<div class="card"><input id="payName" placeholder="Andika jina la mkopaji"><input id="pamount" type="number" inputmode="decimal" placeholder="Kiasi kilicholipwa (TZS)"><button id="payBtn">Rekodi malipo</button></div>
+<div id="loanList"></div></section>
+</main>
+
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+let db;
+try{db=JSON.parse(localStorage.getItem("edwardMF")||'{"clients":[],"loans":[],"payments":[]}')}catch(e){db={clients:[],loans:[],payments:[]}}
+const money=n=>Number(n||0).toLocaleString("en-TZ")+" TZS";
+function save(){localStorage.setItem("edwardMF",JSON.stringify(db));render()}
+function login(){if($("pin").value==="1234"){$("login").classList.add("hidden");$("app").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");render()}else alert("PIN sio sahihi. Tumia 1234.")}
+$("loginBtn").onclick=login;$("pin").onkeydown=e=>{if(e.key==="Enter")login()};
+$("logoutBtn").onclick=()=>location.reload();
+document.querySelectorAll("[data-page]").forEach(b=>b.onclick=()=>{document.querySelectorAll(".page").forEach(x=>x.classList.add("hidden"));$(b.dataset.page).classList.remove("hidden")});
+
+$("addClientBtn").onclick=()=>{let name=$("cname").value.trim(),phone=$("cphone").value.trim(),cid=$("cid").value.trim();if(!name)return alert("Weka jina la mkopaji");db.clients.push({id:Date.now(),name,phone,cid});$("cname").value=$("cphone").value=$("cid").value="";save();alert("Mkopaji amesajiliwa")};
+
+$("addLoanBtn").onclick=()=>{
+let name=$("loanName").value.trim(),amount=+$("lamount").value,rate=+$("lrate").value||0,months=+$("lmonths").value||1;
+if(!name)return alert("Andika jina la mkopaji");
+if(!amount)return alert("Weka kiasi cha mkopo");
+let client=db.clients.find(c=>c.name.toLowerCase()===name.toLowerCase());
+if(!client){client={id:Date.now(),name,phone:"",cid:""};db.clients.push(client)}
+let total=amount+amount*rate/100;
+db.loans.push({id:Date.now(),client:client.id,clientName:client.name,amount,rate,months,total,paid:0,date:new Date().toLocaleDateString()});
+$("loanName").value=$("lamount").value=$("lrate").value=$("lmonths").value="";
+save();alert("Mkopo wa "+client.name+" umehifadhiwa");show("payments")};
+
+$("payBtn").onclick=()=>{
+let name=$("payName").value.trim(),amount=+$("pamount").value;
+if(!name||!amount)return alert("Andika jina na kiasi cha malipo");
+let loan=db.loans.find(x=>(x.clientName||"").toLowerCase()===name.toLowerCase()&&x.paid<x.total);
+if(!loan){let c=db.clients.find(x=>x.name.toLowerCase()===name.toLowerCase());if(c)loan=db.loans.find(x=>x.client===c.id&&x.paid<x.total)}
+if(!loan)return alert("Hakuna deni linalodaiwa kwa jina hilo");
+let left=loan.total-loan.paid;if(amount>left)return alert("Malipo yamezidi salio");
+loan.paid+=amount;db.payments.push({id:Date.now(),clientName:name,amount,date:new Date().toLocaleDateString()});
+$("payName").value=$("pamount").value="";save();alert("Malipo yamehifadhiwa")};
+
+function show(id){document.querySelectorAll(".page").forEach(x=>x.classList.add("hidden"));$(id).classList.remove("hidden")}
+function render(){
+$("nClients").textContent=db.clients.length;
+$("totalLoan").textContent=money(db.loans.reduce((s,x)=>s+x.amount,0));
+$("balance").textContent=money(db.loans.reduce((s,x)=>s+x.total-x.paid,0));
+$("clientList").innerHTML=db.clients.map(c=>'<div class="item"><b>'+c.name+'</b><br><small>'+c.phone+' | ID: '+(c.cid||'-')+'</small></div>').join("")||"<p>Hakuna wakopaji bado.</p>";
+$("loanList").innerHTML=db.loans.map(l=>'<div class="item"><b>'+l.clientName+'</b><br>Mkopo: '+money(l.amount)+' | Riba: '+l.rate+'%<br>Jumla: '+money(l.total)+' | Amelipa: '+money(l.paid)+'<br><b>Salio: '+money(l.total-l.paid)+'</b></div>').join("")||"<p>Hakuna mikopo bado.</p>";
+}
+})();
+</script>
+</body>
+</html>
